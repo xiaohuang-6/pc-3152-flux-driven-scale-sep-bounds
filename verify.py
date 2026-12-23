@@ -625,14 +625,18 @@ def max_real_eig_arb(
     return best
 
 
-def certify_finite_box_kdc_bracket(alpha_rat: flint.fmpq, lo_str: str, hi_str: str) -> None:
-    """Certifies via 80-dps acb_mat.eig that:
-      - at kd = lo_str: ALL integer modes my=1..20 (kx=0, Ly=40) have strictly negative gamma;
+def certify_finite_box_kdc_bracket(
+    alpha_rat: flint.fmpq, lo_str: str, hi_str: str, kx_a: flint.arb | None = None
+) -> None:
+    """Certifies via 80-dps acb_mat.eig that (at kx = kx_a, default 0):
+      - at kd = lo_str: ALL integer modes my=1..20 (Ly=40) have strictly negative gamma;
       - at kd = hi_str: mode my=1 (ky=pi/20) has strictly positive gamma.
     """
     a = flint.arb(alpha_rat)
     pi_a = flint.arb.pi()
     zero = flint.arb(0)
+    kx = zero if kx_a is None else kx_a
+    kx2 = kx * kx
     kd_lo = flint.arb(lo_str)
     kd_hi = flint.arb(hi_str)
     if not (kd_lo < kd_hi):
@@ -640,13 +644,13 @@ def certify_finite_box_kdc_bracket(alpha_rat: flint.fmpq, lo_str: str, hi_str: s
 
     for my in range(1, 21):
         ky = my * pi_a / 20
-        k2 = ky * ky
+        k2 = kx2 + ky * ky
         g_lo = max_real_eig_arb(a, kd_lo, zero, zero, ky, k2)
         if not (g_lo < zero):
             raise ValueError(f"Mode my={my} is NOT strictly stable at kd_lo={lo_str} (gamma={g_lo})")
 
     ky1 = pi_a / 20
-    g_hi = max_real_eig_arb(a, kd_hi, zero, zero, ky1, ky1 * ky1)
+    g_hi = max_real_eig_arb(a, kd_hi, zero, zero, ky1, kx2 + ky1 * ky1)
     if not (g_hi > zero):
         raise ValueError(f"Mode my=1 is NOT strictly unstable at kd_hi={hi_str} (gamma={g_hi})")
 
@@ -761,6 +765,27 @@ def verify_theorem_2(shards: list[dict]) -> dict:
     for a_q, _, lo_s, hi_s in kdc_brackets:
         certify_finite_box_kdc_bracket(a_q, lo_s, hi_s)
 
+    # Global Dirichlet kx = pi/80 zero-gradient threshold (adiabatic & finite-alpha).
+    kx_g = pi_a / 80
+    k2_g = kx_g * kx_g + k2_min
+    k4_g = k2_g * k2_g
+    kdc_inf_g = 2 * (1 + k2_g) * (D_a * k2_g + nu4_a * k4_g) / (ky_min * (4 + 4 * k2_g - k4_g).sqrt())
+    kdc_inf_g_lo = arb_floor_str(kdc_inf_g, 10)
+    kdc_inf_g_hi = arb_ceil_str(kdc_inf_g, 10)
+    assert_encloses_arb(kdc_inf_g, kdc_inf_g_lo, kdc_inf_g_hi, "kd_c^inf(pi/80, pi/20)")
+    ratio_g_20 = (flint.arb(1) / 5) / kdc_inf_g
+    ratio_g_25 = (flint.arb(1) / 4) / kdc_inf_g
+    ratio_g_20_pair = (arb_floor_str(ratio_g_20, 4), arb_ceil_str(ratio_g_20, 4))
+    ratio_g_25_pair = (arb_floor_str(ratio_g_25, 4), arb_ceil_str(ratio_g_25, 4))
+    kdc_glob_brackets = [
+        (flint.fmpq(1, 5), "0.2", "0.004213", "0.004214"),
+        (flint.fmpq(1, 2), "0.5", "0.004221", "0.004222"),
+        (flint.fmpq(1, 1), "1.0", "0.004224", "0.004225"),
+        (flint.fmpq(2, 1), "2.0", "0.004225", "0.004226"),
+    ]
+    for a_q, _, lo_s, hi_s in kdc_glob_brackets:
+        certify_finite_box_kdc_bracket(a_q, lo_s, hi_s, kx_a=kx_g)
+
     # 3. Verify exact eigenmode energy & T-balance residual at (a=1, kd=0.2, ky=1, kn=kT=0).
     a_v, kd_v, ky_v = 1.0, 0.20, 1.0
     k2_v = 1.0
@@ -830,6 +855,10 @@ def verify_theorem_2(shards: list[dict]) -> dict:
         "ratio_20": ratio_20_pair,
         "ratio_25": ratio_25_pair,
         "kdc_brackets": kdc_brackets,
+        "kdc_inf_glob_interval": (kdc_inf_g_lo, kdc_inf_g_hi),
+        "ratio_g_20": ratio_g_20_pair,
+        "ratio_g_25": ratio_g_25_pair,
+        "kdc_glob_brackets": kdc_glob_brackets,
         "eig_balance_res": abs(e_lhs - e_rhs),
         "zero_grad": zero_grad,
         "ql_matched": ql_matched,
@@ -862,22 +891,25 @@ def build_1d_diffusion_sponge_system(chi: float) -> tuple[np.ndarray, np.ndarray
 
 
 def check_1d_diffusion_sponge_solution(chi: float, fR_claimed: float, tol: float = 1e-5) -> dict:
-    A, gs, _, dx = build_1d_diffusion_sponge_system(chi)
+    A, gs, sp_prof, dx = build_1d_diffusion_sponge_system(chi)
     T = np.linalg.solve(A, gs)
     res = float(np.linalg.norm(A @ T - gs) / np.linalg.norm(gs))
     if res > 1e-11:
         raise ValueError(f"1D diffusion-sponge residual too large: {res}")
+    xs = (np.arange(NX_G) + 0.5) * dx
+    s_tot = float(np.sum(gs) * dx)
     i_lo = int(0.35 * NX_G)
     i_hi = int(0.75 * NX_G)
     Q_core = -chi * (T[i_hi] - T[i_lo]) / ((i_hi - i_lo) * dx)
-    fR = float(Q_core / (np.sum(gs) * dx))
+    fR = float(Q_core / s_tot)
+    sink_R = float(np.sum((sp_prof * T)[xs > 0.88 * LX_G]) * dx / s_tot)
     if abs(fR - fR_claimed) > tol:
         raise ValueError(f"f_R mismatch at chi={chi}: computed={fR:.8f} claimed={fR_claimed:.8f}")
     evals = np.linalg.eigvalsh(A)
     lam1 = float(evals[0])
     if lam1 <= 0.0:
         raise ValueError(f"Non-positive fundamental eigenvalue: {lam1}")
-    return {"chi": chi, "fR": fR, "tau1": 1.0 / lam1, "residual": res}
+    return {"chi": chi, "fR": fR, "sink_R": sink_R, "tau1": 1.0 / lam1, "residual": res}
 
 
 def verify_theorem_3(shards: list[dict]) -> dict:
@@ -925,10 +957,29 @@ def verify_theorem_3(shards: list[dict]) -> dict:
     }
     diff_rows = [check_1d_diffusion_sponge_solution(chi, val) for chi, val in expected_fR.items()]
 
-    # 4. Compare Qg / ST_tot across all 16 shards (grouped by src_T).
+    # Exact chi-independent weighted Gaussian source tail inside [i_lo, i_hi) (+ [i_hi, nx)):
+    # Since Q_core = (1/N) * sum_{k=i_lo}^{i_hi-1} Q_{k+1/2} and sponge = 0 on [i_lo, i_hi],
+    # sink_R/S_tot - fR(chi) = (sum_{j=i_lo}^{i_hi-1} ((j-i_lo)/N) g_j + sum_{j=i_hi}^{nx-1} g_j) / sum g_j.
+    i_lo = int(0.35 * NX_G)
+    i_hi = int(0.75 * NX_G)
+    n_core = i_hi - i_lo
+    sum_gs_a = sum(gs_a)
+    wt_tail_a = (
+        sum((flint.arb(j - i_lo) / n_core) * gs_a[j] for j in range(i_lo, i_hi))
+        + sum(gs_a[j] for j in range(i_hi, NX_G))
+    ) / sum_gs_a
+    unwt_core_a = sum(gs_a[j] for j in range(i_lo, i_hi)) / sum_gs_a
+    far_tail_f = float((sum(gs_a[j] for j in range(i_hi, NX_G)) / sum_gs_a).mid())
+    wt_tail_f = float(wt_tail_a.mid())
+    max_tail_res = max(abs((r["sink_R"] - r["fR"]) - wt_tail_f) for r in diff_rows)
+    if max_tail_res > 1e-12:
+        raise ValueError(f"Weighted Gaussian source tail mismatch: max_tail_res={max_tail_res}")
+
+    # 4. Compare Qg / ST_tot across all 16 shards (grouped by src_T) and compute src_T=0.18 tau_1.
     int_gs_f = float(int_gs_disc.mid())
     low_src_ratios = []
     high_src_ratios = []
+    high_src_tau1 = []
     for d in shards:
         pr, s = d["params"], d["summary"]
         st_tot = pr["src_T"] * int_gs_f
@@ -939,14 +990,23 @@ def verify_theorem_3(shards: list[dict]) -> dict:
             low_src_ratios.append(rat)
         if abs(pr["src_T"] - 0.18) < 1e-12:
             high_src_ratios.append(rat)
+            chi_t = s["Q_global_mean"] / s["kappa_T_eff_global"]
+            A_t, _, _, _ = build_1d_diffusion_sponge_system(chi_t)
+            lam1_t = float(np.linalg.eigvalsh(A_t)[0])
+            high_src_tau1.append((d["task_id"], chi_t, 1.0 / lam1_t))
 
     return {
         "int_gs_disc": (arb_floor_str(int_gs_disc, 10), arb_ceil_str(int_gs_disc, 10)),
         "int_gs_an": (arb_floor_str(int_gs_an, 10), arb_ceil_str(int_gs_an, 10)),
         "fR_ideal": (arb_floor_str(fR_ideal, 10), arb_ceil_str(fR_ideal, 10)),
+        "wt_tail_arb": (arb_floor_str(wt_tail_a, 10), arb_ceil_str(wt_tail_a, 10)),
+        "unwt_core_arb": (arb_floor_str(unwt_core_a, 8), arb_ceil_str(unwt_core_a, 8)),
+        "far_tail": far_tail_f,
+        "max_tail_res": max_tail_res,
         "diff_rows": diff_rows,
         "low_src_range": (min(low_src_ratios), max(low_src_ratios)),
         "high_src_range": (min(high_src_ratios), max(high_src_ratios)),
+        "high_src_tau1": high_src_tau1,
     }
 
 
@@ -1349,6 +1409,12 @@ def main() -> None:
         + " ".join(f"a={lbl}:[{lo},{hi}]" for _, lbl, lo, hi in thm2["kdc_brackets"])
     )
     print(
+        f"theorem2_global_kx_pi80: kd_c_inf=[{thm2['kdc_inf_glob_interval'][0]},{thm2['kdc_inf_glob_interval'][1]}] "
+        f"0.20/kd_c=[{thm2['ratio_g_20'][0]},{thm2['ratio_g_20'][1]}] "
+        f"0.25/kd_c=[{thm2['ratio_g_25'][0]},{thm2['ratio_g_25'][1]}] "
+        + " ".join(f"a={lbl}:[{lo},{hi}]" for _, lbl, lo, hi in thm2["kdc_glob_brackets"])
+    )
+    print(
         "theorem2_zero_grad_disc: "
         + " ".join(
             f"a={r['alpha']:.1f},kd={r['kd']:.2f}:gam={r['disc']['gamma']:.5f}(my={r['disc']['my']})"
@@ -1377,6 +1443,15 @@ def main() -> None:
             f"chi={r['chi']:g}:(fR={r['fR']:.5f},tau1={r['tau1']:.2f})"
             for r in thm3["diff_rows"]
         )
+    )
+    print(
+        f"theorem3_tail_offset: sinkR_minus_fR_arb=[{thm3['wt_tail_arb'][0]},{thm3['wt_tail_arb'][1]}] "
+        f"src_in_core=[{thm3['unwt_core_arb'][0]},{thm3['unwt_core_arb'][1]}] "
+        f"far_tail={thm3['far_tail']:.2e} max_chi_res={thm3['max_tail_res']:.2e}"
+    )
+    print(
+        "theorem3_src018_tau1: "
+        + " ".join(f"t{tid}:(chiT={chi_t:.4f},tau1={tau1_t:.2f})" for tid, chi_t, tau1_t in thm3["high_src_tau1"])
     )
     print(
         f"theorem4_ops: loc_pois_err={thm4['local_poisson_err']:.2e} "

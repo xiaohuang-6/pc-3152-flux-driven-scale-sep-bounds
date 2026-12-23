@@ -3,13 +3,16 @@
   "problem_title": "Validity of gradient-driven scale-separated gyrokinetics near nonlinear marginal stability",
   "claim": "partial result",
   "problem_status": "open",
-  "summary": "Self-contained nonlinear energy/dissipation balance, thermal-flux positivity, global variance-spreading decomposition, and non-perturbative adiabatic-electron particle-flux bound (Theorem 1, verified on 192/192 and 160/160 runs); exact 3x3 linear dispersion relation, closed-form adiabatic-limit quadratic, 80-dps python-flint arb finite-box thresholds proving solve.cpp operates 50.3-63.1x above the zero-gradient linear threshold, and quasilinear G/Q matching across a 6.8x (QL) / 4.7-7.9x (global/local) range (Theorem 2); exact 1D diffusion-sponge flux partition, relaxation timescale tau_1 explaining incomplete equilibration at src_T=0.18, and second-order nonlocal bias plus Jensen marginal enhancement (Theorem 3); discrete operator audit and complete 16-shard audit (192 runs) documenting 8 concrete bugs, artifacts, and limitations (Theorem 4).",
+  "summary": "Narrowed partial result covering verified analytical identities/bounds, linear and quasilinear dispersion, global flux-partition analysis, and a forensic audit of the preliminary 16-shard sweep. The bundled solve.cpp sweep provides NO converged near-marginal evidence toward PC-003152 even in the 2D fluid model (10/16 silently clamped with 3 negative kappa_n_eff flipped to +0.05; kappa_d aliased to src_T and 50.3-63.1x locally / 47.3-59.1x adiabatic and 47.3-59.3x finite-alpha globally with Dirichlet kx=pi/80 above zero-gradient linear threshold; src_T=0.18 tasks have tau_1=910.68-1291.95 >> t_end=400). Theorem 1B is an a posteriori inequality (unknown E_turb and Q remain on RHS, NOT a priori). Theorem 3's 1.91e-4 sink_R-minus-fR offset is caused by the exact chi-independent weighted Gaussian source tail inside [i_lo, i_hi). Original solve.cpp build/execution logs predate trace/events.jsonl and are not archived here.",
+  "scope_limitation": "The bundled 16-shard solve.cpp sweep provides NO converged near-marginal evidence toward PC-003152, even inside the 2D reduced fluid model.",
   "theorems": [
     {
       "id": "Theorem 1",
-      "name": "Exact nonlinear energy balance, thermal positivity, global variance-spreading decomposition, and adiabatic-electron particle-flux bound",
+      "name": "Exact nonlinear energy balance, thermal positivity, global variance-spreading decomposition, and a posteriori adiabatic-electron particle-flux inequality",
       "thermal_balance": "(kappa_T + kappa_d) * Q = D_T * ||grad T||^2 + nu4 * ||lap T||^2 >= 0",
       "particle_flux_bound": "Gamma <= sqrt(2 * E_turb * P_drive / alpha)",
+      "is_a_priori_bound": false,
+      "bound_note": "NOT an a priori bound: unknown turbulent outputs E_turb and Q remain on the right-hand side even after eliminating Gamma via the quadratic root.",
       "q_positive_runs": "192/192",
       "t1b_local_runs_satisfied": "160/160",
       "max_G_over_RHS": 0.195226,
@@ -28,6 +31,17 @@
         "1.0": [0.003973, 0.003974],
         "2.0": [0.003974, 0.003975]
       },
+      "global_kx_pi80_supercritical": {
+        "kd_c_inf_pi80_pi20_interval": [0.0042273419, 0.0042273420],
+        "supercritical_ratio_kd_0p20": [47.3110, 47.3111],
+        "supercritical_ratio_kd_0p25": [59.1388, 59.1389],
+        "certified_kdc_glob_box_arb": {
+          "0.2": [0.004213, 0.004214],
+          "0.5": [0.004221, 0.004222],
+          "1.0": [0.004224, 0.004225],
+          "2.0": [0.004225, 0.004226]
+        }
+      },
       "asymp_alpha_GQ_at_alpha_100": {"0.20": 0.11105, "0.25": 0.14112}
     },
     {
@@ -45,7 +59,10 @@
         "2.0": {"fR": 0.24278, "tau1": 267.31}
       },
       "observed_Qg_over_ST_low_src_0p015": [0.285, 0.341],
-      "observed_Qg_over_ST_high_src_0p18": [0.069, 0.140]
+      "observed_Qg_over_ST_high_src_0p18": [0.069, 0.140],
+      "sinkR_minus_fR_weighted_source_tail_arb": [0.0001909813, 0.0001909814],
+      "sinkR_minus_fR_cause": "Exact chi-independent weighted Gaussian source tail inside core window [i_lo, i_hi) = [179, 384) (unweighted fraction 0.00637850-0.00637851, far tail j >= i_hi 3.67e-36); not the half-cell finite-difference stencil.",
+      "src_0p18_tau1_by_task": {"3": 910.68, "7": 995.41, "11": 1195.77, "15": 1291.95}
     },
     {
       "id": "Theorem 4",
@@ -85,5 +102,20 @@
     "tamper_tests_total": 12,
     "expected_output": "check_output.txt"
   },
+  "sweep_provenance": {
+    "original_logs_archived": false,
+    "generation_trace_exists": false,
+    "note": "Original solve.cpp build command, compiler version/flags, scheduler scripts, execution logs, and generation trajectory predate trace/events.jsonl and are NOT archived in this repository; trace/events.jsonl covers only post-hoc analysis/auditing/verification (2026-12-23T03:18:01Z to 03:34:58Z, 110 events).",
+    "recovered_cli": "--task-id <0..15> --out results_<task_id>.json (production mode, no --smoke)",
+    "omp_threads": 128,
+    "elapsed_sec_range": [1005.43, 1298.05],
+    "total_elapsed_sec": 17944.68
+  },
+  "additional_mhw_references_rev1": [
+    "doi:10.1063/1.4816807",
+    "doi:10.1063/5.0242282",
+    "arXiv:2506.18705",
+    "https://hexagonmath.org/2612.01350v1 (landing page, BibTeX metadata, abstract, and reference list only)"
+  ],
   "open_gap": "5D full-f electromagnetic gyrokinetic comparisons with kinetic electrons, realistic tokamak edge/SOL geometry, and rho_* scans across marginal stability and the Dimits shift remain open."
 }

@@ -8,11 +8,14 @@ gq_by_alpha: a=0.2:(g=0.4775,l=0.5367) a=0.5:(g=0.2795,l=0.2867) a=1.0:(g=0.1438
 theorem1: Q_pos=192/192 T1B=160/160 max_G_over_RHS=0.195226 a=0.2:0.1632 a=0.5:0.1635 a=1.0:0.1219 a=2.0:0.0824
 theorem2_adiabatic: k_cut=[2.1973682269,2.1973682270] kd_c_inf=[0.0039756343,0.0039756344] 0.20/kd_c=[50.3064,50.3065] 0.25/kd_c=[62.8830,62.8831]
 theorem2_kdc_box_arb: a=0.2:[0.003963,0.003964] a=0.5:[0.003970,0.003971] a=1.0:[0.003973,0.003974] a=2.0:[0.003974,0.003975]
+theorem2_global_kx_pi80: kd_c_inf=[0.0042273419,0.0042273420] 0.20/kd_c=[47.3110,47.3111] 0.25/kd_c=[59.1388,59.1389] a=0.2:[0.004213,0.004214] a=0.5:[0.004221,0.004222] a=1.0:[0.004224,0.004225] a=2.0:[0.004225,0.004226]
 theorem2_zero_grad_disc: a=0.2,kd=0.20:gam=0.15822(my=6) a=0.2,kd=0.25:gam=0.21421(my=6) a=0.5,kd=0.20:gam=0.13055(my=6) a=0.5,kd=0.25:gam=0.17537(my=6) a=1.0,kd=0.20:gam=0.11923(my=6) a=1.0,kd=0.25:gam=0.15823(my=6) a=2.0,kd=0.20:gam=0.11329(my=6) a=2.0,kd=0.25:gam=0.14904(my=6)
 theorem2_uncl_GQ_QL: t2(QL=0.4005,g=0.4530,l=0.5017) t3(QL=0.4517,g=0.4585,l=0.5392) t6(QL=0.1980,g=0.2429,l=0.2467) t7(QL=0.2546,g=0.3123,l=0.3148) t11(QL=0.1407,g=0.1987,l=0.1692) t15(QL=0.0662,g=0.0984,l=0.0684)
 theorem2_asymp_a100: kd0.20=0.11105 kd0.25=0.14112
 theorem3_source: int_gs_disc=[8.0212104771,8.0212104772] fR_ideal=[0.2125000000,0.2125000001] Qg/ST_s0.015=[0.285,0.341] Qg/ST_s0.18=[0.069,0.140]
 theorem3_1d_sponge: chi=0.025:(fR=0.22328,tau1=18127.89) chi=0.2:(fR=0.23023,tau1=2400.90) chi=0.4:(fR=0.23334,tau1=1232.62) chi=0.5:(fR=0.23444,tau1=995.47) chi=1:(fR=0.23822,tau1=514.27) chi=1.5:(fR=0.24076,tau1=350.41) chi=2:(fR=0.24278,tau1=267.31)
+theorem3_tail_offset: sinkR_minus_fR_arb=[0.0001909813,0.0001909814] src_in_core=[0.00637850,0.00637851] far_tail=3.67e-36 max_chi_res=3.81e-14
+theorem3_src018_tau1: t3:(chiT=0.5488,tau1=910.68) t7:(chiT=0.5000,tau1=995.41) t11:(chiT=0.4129,tau1=1195.77) t15:(chiT=0.3809,tau1=1291.95)
 theorem4_ops: loc_pois_err=4.77e-15 glob_pois_int=1.10e-14 glob_pois_bnd=3.7804 static_markers=6/6
 tamper_tests: 12/12 PASSED
 privacy_and_hygiene: PASS (text=9, gz=16, 0 CRLF, 0 trailing ws, 0 draft markers, 0 sha256 matches)
